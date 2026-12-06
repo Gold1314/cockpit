@@ -41,3 +41,75 @@ test("stats prints the same format with no database at all", () => {
     rmSync(empty, { recursive: true, force: true });
   }
 });
+
+// Task tests run with no settings: nothing in the tasks path reads ICS_URL, GITHUB_TOKEN or ANTHROPIC_API_KEY.
+function post(app: ReturnType<typeof createApp>, body: unknown) {
+  return app.request("/api/tasks", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
+}
+function patch(app: ReturnType<typeof createApp>, id: number | string, body: unknown) {
+  return app.request(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+test("the task list starts empty", async () => {
+  expect(await (await createApp(db).request("/api/tasks")).json()).toEqual({ tasks: [] });
+});
+
+test("an added task is trimmed, open, and listed", async () => {
+  const app = createApp(db);
+  const res = await post(app, { text: "  write plan  " });
+  expect(res.status).toBe(201);
+  const task = await res.json();
+  expect(task).toMatchObject({ text: "write plan", done: false, completedAt: null });
+  expect(await (await app.request("/api/tasks")).json()).toEqual({ tasks: [task] });
+});
+
+test("tasks are listed in the order they were added", async () => {
+  const app = createApp(db);
+  const first = await (await post(app, { text: "first" })).json();
+  const second = await (await post(app, { text: "second" })).json();
+  expect(second.position).toBeGreaterThan(first.position);
+  const { tasks } = await (await app.request("/api/tasks")).json();
+  expect(tasks.map((t: { text: string }) => t.text)).toEqual(["first", "second"]);
+});
+
+test("a task can be completed and reopened", async () => {
+  const app = createApp(db);
+  const { id } = await (await post(app, { text: "ship it" })).json();
+  const done = await (await patch(app, id, { done: true })).json();
+  expect(done.done).toBe(true);
+  expect(done.completedAt).not.toBeNull();
+  const again = await (await patch(app, id, { done: true })).json();
+  expect(again.completedAt).toBe(done.completedAt);
+  const reopened = await (await patch(app, id, { done: false })).json();
+  expect(reopened).toMatchObject({ done: false, completedAt: null });
+});
+
+test("bad task requests are refused with an error", async () => {
+  const app = createApp(db);
+  for (const body of [{ text: "" }, { text: "   " }, {}, { text: 3 }, "not json"]) {
+    const res = await post(app, body);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBeString();
+  }
+  const { id } = await (await post(app, { text: "real" })).json();
+  expect((await patch(app, id, { done: "yes" })).status).toBe(400);
+  expect((await patch(app, "abc", { done: true })).status).toBe(400);
+  const missing = await patch(app, id + 1, { done: true });
+  expect(missing.status).toBe(404);
+  expect((await missing.json()).error).toBe("Task not found");
+});
+
+test("open and completed tasks survive a restart", async () => {
+  const path = join(dir, "app.db");
+  const before = createApp(db);
+  await post(before, { text: "still open" });
+  const { id } = await (await post(before, { text: "finished" })).json();
+  await patch(before, id, { done: true });
+  db.close();
+  db = openDb(path); // reassigned so afterEach closes this handle too
+  const { tasks } = await (await createApp(db).request("/api/tasks")).json();
+  expect(tasks.map((t: { text: string; done: boolean }) => [t.text, t.done])).toEqual([
+    ["still open", false],
+    ["finished", true],
+  ]);
+});
