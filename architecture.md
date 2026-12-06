@@ -39,7 +39,9 @@
 - Local only: the server binds to `127.0.0.1`; no auth, because it is single user on localhost.
 - Times: "today" and "before 10:00" use the server machine's local time zone.
 
+## Decisions made
+- ICS parsing: `ical.js`, a maintained library rather than a hand parser, since recurring events and time zones are where hand parsers break. Chosen because it expanded recurrences correctly in `src/server/calendar.test.ts` (EXDATE, moved and cancelled instances, time zones, multi-day all-day events); `node-ical` dropped a multi-day all-day event on its middle day. The calendar caches the raw ICS, not parsed events, so a fallback on a new day still shows that day's events.
+
 ## Decisions deferred
-- ICS parsing: a maintained library rather than a hand parser, since recurring events and time zones are where hand parsers break. Chosen in Phase 1 by which one expands recurrences correctly in a test.
 - Refresh policy: fetch on page open with the cache shown first; a periodic refresh only if the owner keeps the tab open all day.
 - Brief rules: the Phase 4 starting rules are oldest review, next event, open-task count; tuned after the owner reads them.
