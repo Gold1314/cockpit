@@ -65,27 +65,27 @@ The switch: one tab instead of five, loading in under 3 seconds, with a brief th
 
 The factory files one phase at a time. Each phase leaves the product working.
 
-### Phase 1: Tasks that stick, and the open counter
+### Phase 1: Tasks that stick, today's calendar, and the open counter
 
-- **Proves:** the page loads locally, does its single most important action (keeping a task list), keeps data across restarts, and measures the bet from day one.
-- **Outcome:** the owner opens the page, adds tasks, ticks them off, restarts the app and sees the same list; each open is recorded and `bun run stats` reports it.
+- **Proves:** the page loads locally, does its single most important action (keeping a task list), keeps data across restarts, shows that an outside, read-only source can feed a widget without slowing or breaking the page, and measures the bet from day one.
+- **Outcome:** the owner opens the page, adds tasks, ticks them off, restarts the app and sees the same list; with a calendar's secret ICS link in the local settings, the page shows today's events in time order, and without it the widget says what to add; each open is recorded and `bun run stats` reports it.
 - **Acceptance:**
   - [ ] The app starts with one command; on the page the owner can add a task and mark it complete, start to finish.
   - [ ] After stopping and restarting the app, the open and completed tasks are still there.
-  - [ ] Opening the page records that day's open; `bun run stats` prints `mornings_opened_last_7_days: <n>/7` and `stale_reviews_over_24h: n/a`, with `0/7` when nothing is recorded.
-  - [ ] One command runs every test, and CI runs it on every pull request.
-- **Before Phase 2 is filed:** Phase 1 is merged, and after opening the page once, `bun run stats` prints both lines in the stated format, counting today if the page was opened before 10:00.
-
-### Phase 2: Today's calendar, and reorderable tasks
-
-- **Proves:** an outside, read-only source can feed a widget without slowing or breaking the page.
-- **Outcome:** with a calendar's secret ICS link in the local settings, the page shows today's events in time order; without it, the widget says what to add. Tasks can be reordered and keep their order after a restart.
-- **Acceptance:**
   - [ ] With the link set, today's events appear in time order with start time and title, including all-day events and a recurring event that falls today.
   - [ ] Without the link, the calendar widget names the variable to add and the rest of the page works.
   - [ ] If the link fails to load, the last successful events are shown with the time they were fetched; with nothing cached, an error message appears in the widget only.
+  - [ ] Opening the page records that day's open; `bun run stats` prints `mornings_opened_last_7_days: <n>/7` and `stale_reviews_over_24h: n/a`, with `0/7` when nothing is recorded.
+  - [ ] One command runs every test, and CI runs it on every pull request.
+- **Before Phase 2 is filed:** Phase 1 is merged, the owner sees today's events from their real calendar link, and after opening the page once, `bun run stats` prints both lines in the stated format, counting today if the page was opened before 10:00.
+
+### Phase 2: Reorderable tasks
+
+- **Proves:** the task list can be put in the owner's own order of importance.
+- **Outcome:** tasks can be reordered and keep their order after a restart.
+- **Acceptance:**
   - [ ] Moving a task up or down changes its position, and the order survives a restart.
-- **Before Phase 3 is filed:** Phase 2 is merged, and the owner sees today's events from their real calendar link.
+- **Before Phase 3 is filed:** Phase 2 is merged, and the owner has reordered their real tasks and seen the order survive a restart.
 
 ### Phase 3: Reviews waiting on me
 
@@ -119,7 +119,7 @@ The factory files one phase at a time. Each phase leaves the product working.
 
 ## Open questions
 
-- [ ] Confirm: Phase 1 is tasks plus the open counter only; the calendar moves to Phase 2, though the requirements named calendar and tasks together as the first end-to-end flow. Settled by the owner accepting or moving the calendar into Phase 1.
+- [x] Settled 2026-12-05: today's calendar is in Phase 1 with tasks and the open counter, as the requirements' first end-to-end flow; Phase 2 keeps reordering tasks.
 - [ ] Confirm: the threshold is 4 of 7 mornings in each of the two weeks (the owner's own "not working" line), counted as a majority of mornings.
 - [ ] Confirm: the 14-day window starts the day Phase 3 merges, since the bet compares Cockpit against opening GitHub first.
 - [ ] Confirm: "opened" means the page was loaded in a browser; one open per morning is enough to count that day.

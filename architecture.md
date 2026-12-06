@@ -40,6 +40,6 @@
 - Times: "today" and "before 10:00" use the server machine's local time zone.
 
 ## Decisions deferred
-- ICS parsing: a maintained library rather than a hand parser, since recurring events and time zones are where hand parsers break. Chosen in Phase 2 by which one expands recurrences correctly in a test.
+- ICS parsing: a maintained library rather than a hand parser, since recurring events and time zones are where hand parsers break. Chosen in Phase 1 by which one expands recurrences correctly in a test.
 - Refresh policy: fetch on page open with the cache shown first; a periodic refresh only if the owner keeps the tab open all day.
 - Brief rules: the Phase 4 starting rules are oldest review, next event, open-task count; tuned after the owner reads them.
