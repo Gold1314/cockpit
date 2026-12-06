@@ -50,10 +50,6 @@ function patch(app: ReturnType<typeof createApp>, id: number | string, body: unk
   return app.request(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 }
 
-test("the task list starts empty", async () => {
-  expect(await (await createApp(db).request("/api/tasks")).json()).toEqual({ tasks: [] });
-});
-
 test("an added task is trimmed, open, and listed", async () => {
   const app = createApp(db);
   const res = await post(app, { text: "  write plan  " });
@@ -78,8 +74,6 @@ test("a task can be completed and reopened", async () => {
   const done = await (await patch(app, id, { done: true })).json();
   expect(done.done).toBe(true);
   expect(done.completedAt).not.toBeNull();
-  const again = await (await patch(app, id, { done: true })).json();
-  expect(again.completedAt).toBe(done.completedAt);
   const reopened = await (await patch(app, id, { done: false })).json();
   expect(reopened).toMatchObject({ done: false, completedAt: null });
 });

@@ -8,6 +8,8 @@ export function Tasks() {
   const [text, setText] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Tasks with a toggle in flight. Their checkbox is disabled, so the next toggle starts from what the server returned.
+  const [toggling, setToggling] = useState<ReadonlySet<number>>(new Set());
 
   useEffect(() => {
     request<{ tasks: Task[] }>("/api/tasks")
@@ -31,6 +33,7 @@ export function Tasks() {
   }
 
   async function toggle(task: Task) {
+    setToggling((prev) => new Set(prev).add(task.id));
     try {
       const updated = await request<Task>(`/api/tasks/${task.id}`, {
         method: "PATCH",
@@ -40,6 +43,12 @@ export function Tasks() {
       setError(null);
     } catch (e) {
       setError(`Couldn't update the task: ${(e as Error).message}`);
+    } finally {
+      setToggling((prev) => {
+        const next = new Set(prev);
+        next.delete(task.id);
+        return next;
+      });
     }
   }
 
@@ -68,7 +77,12 @@ export function Tasks() {
           {tasks.map((task) => (
             <li key={task.id}>
               <label style={{ textDecoration: task.done ? "line-through" : undefined }}>
-                <input type="checkbox" checked={task.done} onChange={() => toggle(task)} /> {task.text}
+                <input
+                  type="checkbox"
+                  checked={task.done}
+                  disabled={toggling.has(task.id)}
+                  onChange={() => toggle(task)}
+                /> {task.text}
               </label>
             </li>
           ))}

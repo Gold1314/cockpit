@@ -83,13 +83,10 @@ export function addTask(db: Database, text: string, at = new Date()): Task {
   return toTask(row);
 }
 
-/** Marks a task done or not done. A task marked done again keeps its first completion time. Null when no task has that id. */
+/** Marks a task done (completed at `at`) or not done. Null when no task has that id. */
 export function setTaskDone(db: Database, id: number, done: boolean, at = new Date()): Task | null {
   const row = db
-    .query(
-      `UPDATE tasks SET completed_at = CASE WHEN ? THEN COALESCE(completed_at, ?) ELSE NULL END
-       WHERE id = ? RETURNING *`,
-    )
-    .get(done ? 1 : 0, at.toISOString(), id) as TaskRow | null;
+    .query("UPDATE tasks SET completed_at = ? WHERE id = ? RETURNING *")
+    .get(done ? at.toISOString() : null, id) as TaskRow | null;
   return row ? toTask(row) : null;
 }
