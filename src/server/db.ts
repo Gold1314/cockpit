@@ -18,6 +18,14 @@ export function openDb(path: string): Database {
     type TEXT NOT NULL,
     at TEXT NOT NULL
   );`);
+  // Done is stored once, as completed_at being set. position orders the list.
+  db.exec(`CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+  );`);
   return db;
 }
 
@@ -49,4 +57,52 @@ export function morningsOpened(db: Database, now = new Date()): number {
     if (d.getHours() < 10) mornings.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
   }
   return mornings.size;
+}
+
+export type Task = {
+  id: number;
+  text: string;
+  done: boolean;
+  position: number;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+type TaskRow = { id: number; text: string; position: number; created_at: string; completed_at: string | null };
+
+function toTask(row: TaskRow): Task {
+  return {
+    id: row.id,
+    text: row.text,
+    done: row.completed_at !== null,
+    position: row.position,
+    createdAt: row.created_at,
+    completedAt: row.completed_at,
+  };
+}
+
+/** Every task, open and completed, in list order. */
+export function listTasks(db: Database): Task[] {
+  const rows = db.query("SELECT * FROM tasks ORDER BY position, id").all() as TaskRow[];
+  return rows.map(toTask);
+}
+
+/** Adds a task at the end of the list. */
+export function addTask(db: Database, text: string, at = new Date()): Task {
+  const row = db
+    .query(
+      `INSERT INTO tasks (text, position, created_at)
+       VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), ?)
+       RETURNING *`,
+    )
+    .get(text, at.toISOString()) as TaskRow;
+  return toTask(row);
+}
+
+/** Marks a task done (completed at `at`) or not done. Null when no task has that id. */
+export function setTaskDone(db: Database, id: number, done: boolean, at = new Date()): Task | null {
+  const row = db
+    .query("UPDATE tasks SET completed_at = ? WHERE id = ? RETURNING *")
+    .get(done ? at.toISOString() : null, id) as TaskRow | null;
+  return row ? toTask(row) : null;
 }
