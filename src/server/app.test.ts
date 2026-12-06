@@ -32,6 +32,19 @@ test("events are counted by type, with zeros for types not seen", async () => {
   expect(await (await createApp(db).request("/api/events/count")).json()).toEqual({ opened: 2 });
 });
 
+test("the calendar says which variable to set when no link is given", async () => {
+  const res = await createApp(db).request("/api/calendar");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ status: "not_configured", variable: "ICS_URL" });
+});
+
+test("the calendar route serves today's events from the link", async () => {
+  const fetchIcs = async () => "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR";
+  const res = await createApp(db, { icsUrl: "https://fake.example/cal.ics", fetchIcs }).request("/api/calendar");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ status: "ok", events: [] });
+});
+
 test("stats prints the same format with no database at all", () => {
   const empty = mkdtempSync(join(tmpdir(), "stats-test-"));
   try {

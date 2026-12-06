@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import type { Database } from "bun:sqlite";
+import { fetchIcsOverHttp, loadCalendar, type FetchIcs } from "./calendar";
 import { addTask, countEvents, listTasks, setTaskDone } from "./db";
 
 // The API. Every route the UI calls lives under /api. /health answers once the app can serve.
-export function createApp(db: Database): Hono {
+// Settings come in through `opts`, never from process.env here: `bun test` loads .env, and a
+// test that leaves them out must see "not configured", not the owner's real calendar.
+export function createApp(db: Database, opts: { icsUrl?: string; fetchIcs?: FetchIcs } = {}): Hono {
   const app = new Hono();
   app.get("/health", (c) => c.text("ok"));
   app.get("/api/events/count", (c) => c.json(countEvents(db)));
@@ -26,6 +29,11 @@ export function createApp(db: Database): Hono {
     if (!task) return c.json({ error: "Task not found" }, 404);
     return c.json(task);
   });
+
+  // Always 200: whether the calendar loaded is in the body, so a failure stays in its widget.
+  app.get("/api/calendar", async (c) =>
+    c.json(await loadCalendar({ db, url: opts.icsUrl, fetchIcs: opts.fetchIcs ?? fetchIcsOverHttp, now: new Date() })),
+  );
 
   return app;
 }

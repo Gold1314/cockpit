@@ -26,6 +26,12 @@ export function openDb(path: string): Database {
     created_at TEXT NOT NULL,
     completed_at TEXT
   );`);
+  // Per outside source (e.g. "calendar"), the last successful response body and when it was fetched.
+  db.exec(`CREATE TABLE IF NOT EXISTS source_cache (
+    source TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+  );`);
   return db;
 }
 
@@ -89,4 +95,20 @@ export function setTaskDone(db: Database, id: number, done: boolean, at = new Da
     .query("UPDATE tasks SET completed_at = ? WHERE id = ? RETURNING *")
     .get(done ? at.toISOString() : null, id) as TaskRow | null;
   return row ? toTask(row) : null;
+}
+
+/** The last successful response cached for a source, or null when there is none. */
+export function getCache(db: Database, source: string): { body: string; fetchedAt: string } | null {
+  const row = db.query("SELECT body, fetched_at FROM source_cache WHERE source = ?").get(source) as
+    | { body: string; fetched_at: string }
+    | null;
+  return row ? { body: row.body, fetchedAt: row.fetched_at } : null;
+}
+
+/** Replaces the cached response for a source. */
+export function putCache(db: Database, source: string, body: string, fetchedAt: Date): void {
+  db.query(
+    `INSERT INTO source_cache (source, body, fetched_at) VALUES (?, ?, ?)
+     ON CONFLICT(source) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at`,
+  ).run(source, body, fetchedAt.toISOString());
 }
