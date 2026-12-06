@@ -43,6 +43,22 @@ export function countEvents(db: Database): Record<EventType, number> {
   return counts;
 }
 
+/** Distinct local dates in the last 7 days (today and the 6 before it) with an `opened` event before 10:00 local time. */
+export function morningsOpened(db: Database, now = new Date()): number {
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const opened: EventType = "opened";
+  const rows = db
+    .query("SELECT at FROM events WHERE type = ? AND at >= ? AND at < ?")
+    .all(opened, since.toISOString(), end.toISOString()) as { at: string }[];
+  const mornings = new Set<string>();
+  for (const { at } of rows) {
+    const d = new Date(at);
+    if (d.getHours() < 10) mornings.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+  }
+  return mornings.size;
+}
+
 export type Task = {
   id: number;
   text: string;

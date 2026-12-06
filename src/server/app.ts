@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Database } from "bun:sqlite";
-import { addTask, countEvents, listTasks, setTaskDone } from "./db";
+import { addTask, countEvents, listTasks, recordEvent, setTaskDone } from "./db";
 
 // The API. Every route the UI calls lives under /api. /health answers once the app can serve.
 export function createApp(db: Database): Hono {
@@ -25,6 +25,12 @@ export function createApp(db: Database): Hono {
     const task = setTaskDone(db, id, body.done);
     if (!task) return c.json({ error: "Task not found" }, 404);
     return c.json(task);
+  });
+
+  // The page posts here once per load; `bun run stats` counts the mornings from these events.
+  app.post("/api/opens", (c) => {
+    recordEvent(db, "opened");
+    return c.body(null, 204);
   });
 
   return app;

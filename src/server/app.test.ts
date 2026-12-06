@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "bun:sqlite";
 import { createApp } from "./app";
-import { openDb, recordEvent } from "./db";
+import { countEvents, openDb, recordEvent } from "./db";
 
 let dir: string;
 let db: Database;
@@ -32,14 +32,31 @@ test("events are counted by type, with zeros for types not seen", async () => {
   expect(await (await createApp(db).request("/api/events/count")).json()).toEqual({ opened: 2 });
 });
 
-test("stats prints the same format with no database at all", () => {
+test("posting an open records an opened event", async () => {
+  const res = await createApp(db).request("/api/opens", { method: "POST" });
+  expect(res.status).toBe(204);
+  expect(countEvents(db).opened).toBe(1);
+});
+
+function stats(dataDir: string): string[] {
+  const p = Bun.spawnSync(["bun", "scripts/stats.ts"], { env: { ...process.env, DATA_DIR: dataDir }, stdout: "pipe" });
+  return p.stdout.toString().trim().split(/\r?\n/);
+}
+
+test("stats prints the two lines, 0/7, with no database at all", () => {
   const empty = mkdtempSync(join(tmpdir(), "stats-test-"));
   try {
-    const p = Bun.spawnSync(["bun", "scripts/stats.ts"], { env: { ...process.env, DATA_DIR: empty }, stdout: "pipe" });
-    expect(p.stdout.toString().trim()).toBe("opened 0");
+    expect(stats(empty)).toEqual(["mornings_opened_last_7_days: 0/7", "stale_reviews_over_24h: n/a"]);
   } finally {
     rmSync(empty, { recursive: true, force: true });
   }
+});
+
+test("stats counts a recorded morning open", () => {
+  const d = new Date();
+  recordEvent(db, "opened", new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 9, 0));
+  db.close(); // let the stats process read it; afterEach closes again harmlessly
+  expect(stats(dir)).toEqual(["mornings_opened_last_7_days: 1/7", "stale_reviews_over_24h: n/a"]);
 });
 
 // Task tests run with no settings: nothing in the tasks path reads ICS_URL, GITHUB_TOKEN or ANTHROPIC_API_KEY.
